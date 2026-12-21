@@ -2,12 +2,19 @@ name: ScapePanel release notes
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Repost the latest public release only. Enter its exact tag, including v.'
+        type: string
+        required: true
 permissions: {}
 jobs:
   announce:
     if: >-
       github.repository == 'DoofnBluntz/ScapePanel' &&
-      !github.event.release.draft && !github.event.release.prerelease &&
+      ((github.event_name == 'release' && !github.event.release.draft && !github.event.release.prerelease) ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) &&
       github.run_attempt == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -21,14 +28,33 @@ jobs:
 
           def post():
               with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as file:
-                  release = json.load(file)["release"]
+                  event = json.load(file)
+              if os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch":
+                  api = http.client.HTTPSConnection("api.github.com", timeout=15)
+                  try:
+                      api.request("GET", "/repos/DoofnBluntz/ScapePanel/releases/latest",
+                                  headers={"User-Agent": "ScapePanel-release-notes"})
+                      response = api.getresponse()
+                      if response.status != 200:
+                          sys.exit("Could not read the latest public release.")
+                      release = json.load(response)
+                  finally:
+                      api.close()
+                  if release["tag_name"] != event["inputs"]["tag"]:
+                      sys.exit("That tag is not the latest published release.")
+              else:
+                  release = event["release"]
               tag = release["tag_name"]
-              if release["draft"] or release["prerelease"] or not re.fullmatch(r"v[0-9]{1,9}(?:\.[0-9]{1,9}){2}", tag):
-                  return
+              if release["draft"] or release["prerelease"] or not re.fullmatch(r"v[0-9]{1,9}(?:\.[0-9]{1,9}){2,3}", tag):
+                  sys.exit("Expected a published ScapePanel tag with three or four numbers.")
               match = re.fullmatch(r"https://discord(?:app)?\.com(/api/webhooks/[0-9]+/[\w.-]+)(?:/github)?/?", os.environ["WEBHOOK"].strip(), re.ASCII)
               if not match:
                   sys.exit("Check the Discord webhook secret.")
               notes = (release.get("body") or "").strip() or "Open the release above for details."
+              archive = "ScapePanel-" + tag[1:] + "-Windows.zip"
+              if any(asset.get("name") == archive for asset in release.get("assets", [])):
+                  url = "https://github.com/DoofnBluntz/ScapePanel/releases/download/" + tag + "/" + archive
+                  notes = "[Download the Windows ZIP](" + url + ")\n\n" + notes
               if len(notes.encode("utf-16-le")) > 8192:
                   notes = notes.encode("utf-16-le")[:8100].decode("utf-16-le", "ignore").rstrip() + "\n\nOpen the release for the full notes."
               embed = {
