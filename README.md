@@ -7,7 +7,7 @@ ScapePanel is a Windows dashboard for Old School RuneScape that runs alongside R
 ## Get started
 
 1. In **Releases**, choose the latest `ScapePanel-…-Windows.zip` under **Assets**. The automatic source archives only contain this project page.
-2. Extract the whole ZIP and open the `ScapePanel` folder. You’ll see two programs. **Open `DoofnsIronboard.exe` to start ScapePanel.** It keeps the original filename for compatibility. Leave `IronboardUpdate.exe` beside it. ScapePanel runs this helper automatically when it installs an update.
+2. Extract the whole ZIP to a new folder. Open the `ScapePanel` folder and run **`ScapePanel.exe`**. Leave the `Updater` folder in place.
 3. Join the [ScapePanel Discord](https://discord.gg/sN74fCADMq). In **#request-new-trial-key**, click **Request key** and paste the device code from the activation screen into the private form. Never post a code or key in chat.
 4. Paste the approved key into ScapePanel. If DMs are blocked, click **My key** in the same channel for a private reply.
 
@@ -26,5 +26,7 @@ In RuneLite, click the wrench, open **Plugin Hub** at the bottom of the plugin l
 ## Updates and support
 
 ScapePanel checks for signed updates at launch and hourly. Use **Settings → Check updates** to check manually. The `.ibu` and `.json` files are for the updater.
+
+If 3.0.0 won’t open, exit any old copy from the system tray and extract the latest Windows ZIP into a new folder. In 3.0.1 and later, hold **Shift** while opening `ScapePanel.exe` to skip Facette for that launch. Open `%USERPROFILE%\.ironboard` in File Explorer for `startup.log` and, after a detected crash, `error.txt`. Existing installs updated in place keep the original filename and shortcut.
 
 For help, visit **#general-chat**. Report bugs in **#bugs-and-issues** with your version and steps to reproduce the problem. Remove private information from screenshots.
