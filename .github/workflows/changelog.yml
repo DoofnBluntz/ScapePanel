@@ -8,7 +8,8 @@ on:
         description: 'Repost the latest public release only. Enter its exact tag, including v.'
         type: string
         required: true
-permissions: {}
+permissions:
+  contents: read
 jobs:
   announce:
     if: >-
@@ -21,6 +22,7 @@ jobs:
     steps:
       - name: Post the changelog to Discord
         env:
+          RELEASE_READ_TOKEN: ${{ github.token }}
           WEBHOOK: ${{ secrets.SCAPEPANEL_DISCORD_WEBHOOK }}
         run: |
           python3 - <<'PY'
@@ -33,10 +35,11 @@ jobs:
                   api = http.client.HTTPSConnection("api.github.com", timeout=15)
                   try:
                       api.request("GET", "/repos/DoofnBluntz/ScapePanel/releases/latest",
-                                  headers={"User-Agent": "ScapePanel-release-notes"})
+                                  headers={"User-Agent": "ScapePanel-release-notes",
+                                           "Authorization": "Bearer " + os.environ["RELEASE_READ_TOKEN"]})
                       response = api.getresponse()
                       if response.status != 200:
-                          sys.exit("Could not read the latest public release.")
+                          sys.exit("Could not read the latest public release (HTTP %d)." % response.status)
                       release = json.load(response)
                   finally:
                       api.close()
