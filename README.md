@@ -19,9 +19,16 @@ In RuneLite, click the wrench, open **Plugin Hub** at the bottom of the plugin l
 
 - **Character Snapshot** — required. This RuneLite plugin saves your character data. Log in, wait for the first save and open your bank once to sync it.
 - **Facette Companion** — install for live HP, Prayer, XP, inventory and Slayer progress. You only need the RuneLite plugin.
-- **Chat Logger** — optional for showing OSRS messages in ScapePanel. Enable **Folder Per User** and the channels you want. Leave **Remote Submission** off. You can skip this plugin if you only want Twitch chat.
-
 **Loot Tracker** and **Slayer** are built into RuneLite. Enable them for new loot and Slayer task totals.
+
+## Set up in-game chat
+
+**Want OSRS messages in ScapePanel? Install Chat Logger.** Twitch-only users can skip it.
+
+1. In **RuneLite → Configuration → Plugin Hub**, search for **Chat Logger** by Hexagon and Sololegends. Install and enable it.
+2. Open **Chat Logger** settings. Turn on **Folder Per User** and choose which channels to save locally. Leave **Remote Submission** off.
+3. In **OSRS**, right-click the chat tabs. Choose your **Public** filter and set **Game** to **On** for all game messages. **Private** can stay on **Show friends**. Join the friends chat or clan you want to follow.
+4. In **ScapePanel → Chat → Filters**, choose **On**, **Overlay only** or **Off** for each channel. Check for a new message.
 
 ## Updates and support
 
