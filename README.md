@@ -1,11 +1,20 @@
-# Doofn’s Ironboard
+# ScapePanel
 
-Ironboard is a Windows dashboard for Old School RuneScape. Track skill goals, loot and Slayer tasks alongside RuneLite.
+ScapePanel is a Windows dashboard for Old School RuneScape that runs alongside RuneLite. Track XP, inventory, loot and Slayer tasks, roll a new goal and pick the tiles your stream can see.
 
-## Getting started
+[Windows releases](https://github.com/DoofnBluntz/ScapePanel/releases) · [Discord support and activation](https://discord.gg/sN74fCADMq)
 
-When a build is available, download the Windows ZIP from [Releases](https://github.com/Doofy1031/Doofn-Ironboard/releases). Extract the whole ZIP into a folder you can write to. Keep both programs together and open `DoofnsIronboard.exe`. You’ll need an Ironboard license to activate it.
+## Get started
 
-## Updates
+1. In **Releases**, choose the latest `ScapePanel-…-Windows.zip` under **Assets**. The automatic source archives only contain this project page.
+2. Extract the entire ZIP to a writable folder. Open `ScapePanel\DoofnsIronboard.exe` and keep the updater beside it. The executable keeps the original Ironboard filename for compatibility.
+3. Join [Discord](https://discord.gg/sN74fCADMq) and request a trial in **#request-new-trial-key**. Send the device code from the activation screen to **@doofnbluntz** by direct message only.
+4. Paste the key you receive into ScapePanel. Keep both the device code and key private.
 
-Starting with version 3.0, Ironboard checks for signed updates at launch and every hour. By default, a verified update installs when you close Ironboard. To restart sooner, choose **Settings → Check updates**. You can turn off **Install updates on exit** to choose when to install.
+A trial lasts **7 days from issue** and requires an internet connection. Contact DoofnBluntz for renewal or a lifetime key.
+
+## Updates and support
+
+ScapePanel checks for signed updates at launch and hourly. Use **Settings → Check updates** to check manually. The `.ibu` and `.json` files are for the updater.
+
+For help, visit **#general-chat**. Report bugs in **#bugs-and-issues** with your version and steps to reproduce the problem. Remove private information from screenshots.
