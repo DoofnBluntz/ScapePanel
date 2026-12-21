@@ -7,7 +7,7 @@ ScapePanel is a Windows dashboard for Old School RuneScape that runs alongside R
 ## Get started
 
 1. In **Releases**, choose the latest `ScapePanel-…-Windows.zip` under **Assets**. The automatic source archives only contain this project page.
-2. Extract the entire ZIP to a writable folder. Open `ScapePanel\DoofnsIronboard.exe` and keep the updater beside it. The executable keeps the original Ironboard filename for compatibility.
+2. Extract the whole ZIP and open the `ScapePanel` folder. You’ll see two programs. **Open `DoofnsIronboard.exe` to start ScapePanel.** It keeps the original filename for compatibility. Leave `IronboardUpdate.exe` beside it. ScapePanel runs this helper automatically when it installs an update.
 3. Join [Discord](https://discord.gg/sN74fCADMq) and request a trial in **#request-new-trial-key**. Send the device code from the activation screen to **@doofnbluntz** by direct message only.
 4. Paste the key you receive into ScapePanel. Keep both the device code and key private.
 
