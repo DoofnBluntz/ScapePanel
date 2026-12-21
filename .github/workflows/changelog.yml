@@ -1,0 +1,55 @@
+name: ScapePanel release notes
+on:
+  release:
+    types: [published]
+permissions: {}
+jobs:
+  announce:
+    if: >-
+      github.repository == 'DoofnBluntz/ScapePanel' &&
+      !github.event.release.draft && !github.event.release.prerelease &&
+      github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Post the changelog to Discord
+        env:
+          WEBHOOK: ${{ secrets.SCAPEPANEL_DISCORD_WEBHOOK }}
+        run: |
+          python3 - <<'PY'
+          import http.client, json, os, re, sys
+
+          def post():
+              with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as file:
+                  release = json.load(file)["release"]
+              tag = release["tag_name"]
+              if release["draft"] or release["prerelease"] or not re.fullmatch(r"v[0-9]{1,9}(?:\.[0-9]{1,9}){2}", tag):
+                  return
+              match = re.fullmatch(r"https://discord(?:app)?\.com(/api/webhooks/[0-9]+/[\w.-]+)(?:/github)?/?", os.environ["WEBHOOK"].strip(), re.ASCII)
+              if not match:
+                  sys.exit("Check the Discord webhook secret.")
+              notes = (release.get("body") or "").strip() or "Open the release above for details."
+              if len(notes.encode("utf-16-le")) > 8192:
+                  notes = notes.encode("utf-16-le")[:8100].decode("utf-16-le", "ignore").rstrip() + "\n\nOpen the release for the full notes."
+              embed = {
+                  "title": "ScapePanel " + tag + " · What’s new",
+                  "url": "https://github.com/DoofnBluntz/ScapePanel/releases/tag/" + tag,
+                  "description": notes,
+                  "color": 0x43C5AE,
+                  "footer": {"text": "Update in ScapePanel using Settings → Check updates"}
+              }
+              payload = json.dumps({"embeds": [embed], "allowed_mentions": {"parse": []}})
+              conn = http.client.HTTPSConnection("discord.com", timeout=15)
+              try:
+                  conn.request("POST", match[1] + "?wait=true", payload, {"Content-Type": "application/json"})
+                  status = conn.getresponse().status
+                  if status not in (200, 204):
+                      sys.exit("Discord delivery failed (HTTP %d)." % status)
+              finally:
+                  conn.close()
+
+          try:
+              post()
+          except Exception:
+              sys.exit("Could not deliver the release notes to Discord.")
+          PY
