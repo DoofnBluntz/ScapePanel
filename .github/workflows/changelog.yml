@@ -5,9 +5,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Repost the latest public release only. Enter its exact tag, including v.'
+        description: 'Latest public release tag, including v.'
         type: string
         required: true
+      message_id:
+        description: 'Existing Discord message ID to update in place. Leave blank to post a new announcement.'
+        type: string
+        required: false
 permissions:
   contents: read
 jobs:
@@ -31,7 +35,11 @@ jobs:
           def post():
               with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as file:
                   event = json.load(file)
+              message_id = ""
               if os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch":
+                  message_id = (event["inputs"].get("message_id") or "").strip()
+                  if message_id and not re.fullmatch(r"[0-9]{17,20}", message_id):
+                      sys.exit("Enter a valid Discord message ID.")
                   api = http.client.HTTPSConnection("api.github.com", timeout=15)
                   try:
                       api.request("GET", "/repos/DoofnBluntz/ScapePanel/releases/latest",
@@ -55,22 +63,37 @@ jobs:
                   sys.exit("Check the Discord webhook secret.")
               notes = (release.get("body") or "").strip() or "Open the release above for details."
               archive = "ScapePanel-" + tag[1:] + "-Windows.zip"
+              how = "in ScapePanel under **Settings → Check updates**"
               if any(asset.get("name") == archive for asset in release.get("assets", [])):
                   url = "https://github.com/DoofnBluntz/ScapePanel/releases/download/" + tag + "/" + archive
-                  notes = "[Download the Windows ZIP](" + url + ")\n\n" + notes
+                  how = "[Download the Windows ZIP](" + url + ") or update " + how
+              else:
+                  how = "Update " + how
+              notes = how + ".\n\n" + notes
               if len(notes.encode("utf-16-le")) > 8192:
                   notes = notes.encode("utf-16-le")[:8100].decode("utf-16-le", "ignore").rstrip() + "\n\nOpen the release for the full notes."
               embed = {
                   "title": "ScapePanel " + tag + " · What’s new",
                   "url": "https://github.com/DoofnBluntz/ScapePanel/releases/tag/" + tag,
                   "description": notes,
-                  "color": 0x43C5AE,
-                  "footer": {"text": "Update in ScapePanel using Settings → Check updates"}
+                  "color": 0x43C5AE
               }
               payload = json.dumps({"embeds": [embed], "allowed_mentions": {"parse": []}})
               conn = http.client.HTTPSConnection("discord.com", timeout=15)
               try:
-                  conn.request("POST", match[1] + "?wait=true", payload, {"Content-Type": "application/json"})
+                  method, path = "POST", match[1] + "?wait=true"
+                  if message_id:
+                      method, path = "PATCH", match[1] + "/messages/" + message_id
+                      conn.request("GET", path)
+                      response = conn.getresponse()
+                      if response.status != 200:
+                          sys.exit("Could not verify the existing Discord announcement.")
+                      original = json.load(response)
+                      cards = original.get("embeds", [])
+                      if (original.get("id") != message_id or original.get("content") or len(cards) != 1
+                              or cards[0].get("url") != embed["url"] or cards[0].get("title") != embed["title"]):
+                          sys.exit("Message does not match this ScapePanel release. Nothing changed.")
+                  conn.request(method, path, payload, {"Content-Type": "application/json"})
                   status = conn.getresponse().status
                   if status not in (200, 204):
                       sys.exit("Discord delivery failed (HTTP %d)." % status)
