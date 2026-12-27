@@ -9,7 +9,7 @@ on:
         type: string
         required: true
       message_id:
-        description: 'Existing Discord message ID to update in place. Leave blank to post a new announcement.'
+        description: 'Existing Discord message IDs to update in place, in order and separated by commas. Leave blank to post a new announcement.'
         type: string
         required: false
 permissions:
@@ -59,7 +59,7 @@ jobs:
               message_id = ""
               if os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch":
                   message_id = (event["inputs"].get("message_id") or "").strip()
-                  if message_id and not re.fullmatch(r"[0-9]{17,20}", message_id):
+                  if message_id and not re.fullmatch(r"[0-9]{17,20}(?:\s*,\s*[0-9]{17,20})*", message_id):
                       sys.exit("Enter a valid Discord message ID.")
                   api = http.client.HTTPSConnection("api.github.com", timeout=15)
                   try:
@@ -92,43 +92,48 @@ jobs:
                   how = "Update " + how
               notes = how + ".\n\n" + notes
               # One card holds 4096 characters. Longer notes go on in more messages, so nothing is cut.
+              ids = re.findall(r"[0-9]+", message_id)
               parts = split(notes)
+              # An edited post has to fit the messages it already has. A card takes up to 4096 characters.
+              for limit in range(3910, 4091, 10):
+                  if not ids or len(parts) <= len(ids):
+                      break
+                  parts = split(notes, limit)
               cards = [{
                   "title": "ScapePanel " + tag + " · What’s new" + (" (%d of %d)" % (i + 1, len(parts)) if i else ""),
                   "url": "https://github.com/DoofnBluntz/ScapePanel/releases/tag/" + tag,
                   "description": part,
                   "color": 0x43C5AE
               } for i, part in enumerate(parts)]
-              embed = cards[0]
-              payload = json.dumps({"embeds": [embed], "allowed_mentions": {"parse": []}})
+              if ids and len(ids) != len(cards):
+                  sys.exit("These notes need %d messages, but %d IDs were given. Nothing changed." % (len(cards), len(ids)))
               conn = http.client.HTTPSConnection("discord.com", timeout=15)
-              try:
-                  method, path = "POST", match[1] + "?wait=true"
-                  if message_id:
-                      method, path = "PATCH", match[1] + "/messages/" + message_id
-                      conn.request("GET", path)
-                      response = conn.getresponse()
-                      if response.status != 200:
-                          sys.exit("Could not verify the existing Discord announcement.")
-                      original = json.load(response)
-                      old = original.get("embeds", [])
-                      if (original.get("id") != message_id or original.get("content") or len(old) != 1
-                              or old[0].get("url") != embed["url"] or old[0].get("title") != embed["title"]):
-                          sys.exit("Message does not match this ScapePanel release. Nothing changed.")
-                  conn.request(method, path, payload, {"Content-Type": "application/json"})
+              def ask(method, path, card=None):
+                  body = json.dumps({"embeds": [card], "allowed_mentions": {"parse": []}}) if card else None
+                  conn.request(method, path, body, {"Content-Type": "application/json"})
                   response = conn.getresponse()
-                  response.read()
-                  if response.status not in (200, 204):
-                      sys.exit("Discord delivery failed (HTTP %d)." % response.status)
-                  for card in cards[1:]:
-                      time.sleep(1.5)
-                      conn.request("POST", match[1] + "?wait=true",
-                                   json.dumps({"embeds": [card], "allowed_mentions": {"parse": []}}),
-                                   {"Content-Type": "application/json"})
-                      response = conn.getresponse()
-                      response.read()
-                      if response.status not in (200, 204):
-                          sys.exit("Discord delivery failed (HTTP %d)." % response.status)
+                  return response.status, response.read()
+              try:
+                  # Check every message before changing any of them.
+                  for number, card in zip(ids, cards):
+                      status, raw = ask("GET", match[1] + "/messages/" + number)
+                      if status != 200:
+                          sys.exit("Could not verify the existing Discord announcement.")
+                      original = json.loads(raw)
+                      old = original.get("embeds", [])
+                      if (original.get("id") != number or original.get("content") or len(old) != 1
+                              or old[0].get("url") != card["url"] or old[0].get("title") != card["title"]):
+                          sys.exit("Message does not match this ScapePanel release. Nothing changed.")
+                  for i, card in enumerate(cards):
+                      if i:
+                          time.sleep(1.5)
+                      status, raw = (ask("PATCH", match[1] + "/messages/" + ids[i], card) if ids
+                                     else ask("POST", match[1] + "?wait=true", card))
+                      if status not in (200, 204):
+                          sys.exit("Discord delivery failed (HTTP %d)." % status)
+                      # Message IDs are not secret. They are needed to correct this post later.
+                      if status == 200:
+                          print("Message %d of %d: %s" % (i + 1, len(cards), json.loads(raw).get("id")))
               finally:
                   conn.close()
 
