@@ -30,7 +30,28 @@ jobs:
           WEBHOOK: ${{ secrets.SCAPEPANEL_DISCORD_WEBHOOK }}
         run: |
           python3 - <<'PY'
-          import http.client, json, os, re, sys
+          import http.client, json, os, re, sys, time
+
+          def split(text, limit=3900):
+              size = lambda value: len(value.encode("utf-16-le")) // 2
+              parts, part = [], ""
+              for line in text.replace("\r", "").split("\n"):
+                  while size(line) > limit:
+                      cut = line.rfind(" ", 1, limit // 2)
+                      cut = cut if cut > 0 else limit // 2
+                      if part.strip():
+                          parts.append(part.strip())
+                      parts.append(line[:cut].strip())
+                      part, line = "", line[cut:].strip()
+                  # A heading starts the next message when little room is left for its lines.
+                  heading = re.fullmatch(r"\*\*.+\*\*|#+ .+", line.strip())
+                  if part and size(part) + 1 + size(line) > (limit - 500 if heading else limit):
+                      parts.append(part.strip())
+                      part = ""
+                  part += ("\n" if part else "") + line
+              if part.strip():
+                  parts.append(part.strip())
+              return parts
 
           def post():
               with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as file:
@@ -70,14 +91,15 @@ jobs:
               else:
                   how = "Update " + how
               notes = how + ".\n\n" + notes
-              if len(notes.encode("utf-16-le")) > 8192:
-                  notes = notes.encode("utf-16-le")[:8100].decode("utf-16-le", "ignore").rstrip() + "\n\nOpen the release for the full notes."
-              embed = {
-                  "title": "ScapePanel " + tag + " · What’s new",
+              # One card holds 4096 characters. Longer notes go on in more messages, so nothing is cut.
+              parts = split(notes)
+              cards = [{
+                  "title": "ScapePanel " + tag + " · What’s new" + (" (%d of %d)" % (i + 1, len(parts)) if i else ""),
                   "url": "https://github.com/DoofnBluntz/ScapePanel/releases/tag/" + tag,
-                  "description": notes,
+                  "description": part,
                   "color": 0x43C5AE
-              }
+              } for i, part in enumerate(parts)]
+              embed = cards[0]
               payload = json.dumps({"embeds": [embed], "allowed_mentions": {"parse": []}})
               conn = http.client.HTTPSConnection("discord.com", timeout=15)
               try:
@@ -89,14 +111,24 @@ jobs:
                       if response.status != 200:
                           sys.exit("Could not verify the existing Discord announcement.")
                       original = json.load(response)
-                      cards = original.get("embeds", [])
-                      if (original.get("id") != message_id or original.get("content") or len(cards) != 1
-                              or cards[0].get("url") != embed["url"] or cards[0].get("title") != embed["title"]):
+                      old = original.get("embeds", [])
+                      if (original.get("id") != message_id or original.get("content") or len(old) != 1
+                              or old[0].get("url") != embed["url"] or old[0].get("title") != embed["title"]):
                           sys.exit("Message does not match this ScapePanel release. Nothing changed.")
                   conn.request(method, path, payload, {"Content-Type": "application/json"})
-                  status = conn.getresponse().status
-                  if status not in (200, 204):
-                      sys.exit("Discord delivery failed (HTTP %d)." % status)
+                  response = conn.getresponse()
+                  response.read()
+                  if response.status not in (200, 204):
+                      sys.exit("Discord delivery failed (HTTP %d)." % response.status)
+                  for card in cards[1:]:
+                      time.sleep(1.5)
+                      conn.request("POST", match[1] + "?wait=true",
+                                   json.dumps({"embeds": [card], "allowed_mentions": {"parse": []}}),
+                                   {"Content-Type": "application/json"})
+                      response = conn.getresponse()
+                      response.read()
+                      if response.status not in (200, 204):
+                          sys.exit("Discord delivery failed (HTTP %d)." % response.status)
               finally:
                   conn.close()
 
